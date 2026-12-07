@@ -2395,7 +2395,15 @@ static rt_thr *rt_register(const char *name, int acq) {   // on the thread itsel
 static int rt_allowed(const rt_thr *t) { return rt_on() && (t->acq || rt_frame_on()); }
 static void rt_declare(rt_thr *t, uint64_t period_ns, double comp_ms) {
     static mach_timebase_info_data_t tb; if (!tb.denom) mach_timebase_info(&tb);
-    double cap = period_ns * 0.9 / 1e6; if (comp_ms > cap) comp_ms = cap; if (comp_ms < 1) comp_ms = 1;
+    double share = 0.9;
+#if TARGET_OS_IPHONE && DM_GAME_MOBILE_RT_BUDGET
+    // HookLink VX1rc_4 / kid-with-sword-remake L6.3: leave CPU budget for the game workers
+    // alongside acquire, replay and encoding. Keep the scheduler and thermal policy intact.
+    const char *mobile = getenv("DM_MOBILE_RT_BUDGET");
+    if (mobile && !strcmp(mobile, "1") && !strcmp(dm_main_build(), DM_GAME_MOBILE_RT_BUDGET_BUILD))
+        share = t->acq ? 0.4 : 0.55;
+#endif
+    double cap = period_ns * share / 1e6; if (comp_ms > cap) comp_ms = cap; if (comp_ms < 1) comp_ms = 1;
     uint64_t comp_ns = (uint64_t)(comp_ms * 1e6);
     thread_time_constraint_policy_data_t p = {
         .period = (uint32_t)(period_ns * tb.denom / tb.numer), .computation = (uint32_t)(comp_ns * tb.denom / tb.numer),
