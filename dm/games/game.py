@@ -116,6 +116,25 @@ def upscaler_keys(g):
     return sorted(keys)
 
 
+def upscaler_terminals(g):
+    """A registered executable's explicitly reviewed terminal compute shaders."""
+    entry = g.words('upscaler_terminals', '')
+    if not entry:
+        return '', []
+    build, *keys = entry
+    if build not in g.build_modules() or not keys or any(not re.fullmatch(r'[0-9a-f]{16}', key) for key in keys):
+        sys.exit(f'{g.id}: upscaler_terminals requires a main build ID followed by terminal shader keys')
+    shader_map = g.table('shader_map.tsv')
+    if not shader_map.is_file():
+        return build, []
+    mapped = set()
+    for line in shader_map.read_text(encoding='utf-8').splitlines():
+        columns = line.split('\t')
+        if len(columns) >= 5 and columns[2] == 'compute' and '/agl_ndsr_vr_light.pck#NDSR@' in columns[4]:
+            mapped.add(columns[3])
+    return build, sorted(mapped.intersection(keys))
+
+
 def header(g):
     """game_profile.h of a profile: one profile's constants, or with the key programs (a multi-program application packed as one game: Super Mario 3D All-Stars) a table of its programs' profiles"""
     return header_multi([(0, g)] + [(int(n), load(i)) for n, i in g.pairs('programs')]) if g.get('programs', '') else header_one(g)
@@ -210,6 +229,7 @@ def header_one(g):
     mml = g.get('mem_map_limit', 'off')   # MapPhysicalMemory refused beyond the application pool, as on Horizon (hle_svc.c): on / off
     if mml not in ('on', 'off'): sys.exit(f'{g.id}: mem_map_limit must be on or off: {mml}')
     ups = upscaler_keys(g)   # the game's own upscaler shaders, which DM_UPSCALER=metalfx (the launcher's Game's upscaler) replaces with MetalFX's spatial scaler (nvn_mtl.m up_mfx_encode)
+    up_build, up_terminal = upscaler_terminals(g)
     rt_build = g.get('mobile_rt_budget_build', '')
     if rt_build and (not re.fullmatch(r'[0-9a-f]{32}', rt_build) or rt_build not in g.build_modules()):
         sys.exit(f'{g.id}: mobile_rt_budget_build must name a registered main build ID')
@@ -275,7 +295,9 @@ def header_one(g):
          f'#define DM_GAME_TEX_DYN_SLOTS {int(tds == "on")}',
          f'#define DM_GAME_GPU_TS_SEGMENT {int(gts == "segment")}',
          f'#define DM_GAME_DRAW_BARRIERS_GAME {int(dbr == "game")}',
-         f'#define DM_GAME_UPSCALER_KEYS {q(",".join(ups))}', f'#define DM_GAME_UPSCALER_N {len(ups)}',
+         f'#define DM_GAME_UPSCALER_KEYS {q(",".join(ups))}', f'#define DM_GAME_UPSCALER_N {len(set(ups) | set(up_terminal))}',
+         f'#define DM_GAME_UPSCALER_TERMINAL_KEYS {q(",".join(up_terminal))}',
+         f'#define DM_GAME_UPSCALER_TERMINAL_BUILD {q(up_build)}',
          f'#define DM_GAME_MOBILE_RT_BUDGET {int(bool(rt_build))}',
          f'#define DM_GAME_MOBILE_RT_BUDGET_BUILD {q(rt_build)}',
          f'#define DM_GAME_VCONV_RANGE {int(vcr == "on")}',

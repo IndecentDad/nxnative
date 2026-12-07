@@ -36,6 +36,8 @@ sys_resource	0x3000000
 # ---- Shader split (shader_split.py) ----
 shader_groups	/Shader/=shader /Effect/=effect /Lib/=lib /UI/=layout
 shader_note	Ocarina of Time shaders
+# HookLink X4's confirmed terminal variants. The feature extraction, network and blend passes still run.
+upscaler_terminals	e0f3ccfaf50065ae4ea01eb5aeb13b1a aad7ea7e5c02f41d b106afba1a18faa9 fa3033d05c0a41d6 04135bb812a0d66e 8df148d58b7cbe8e d99fbeeb53d38847
 
 # ---- Frame rate ----
 # The game steps its time by a frame ratio, its base rate / its frame rate, whatever the frame took: frames longer than a vsync played in slow motion. The ratio takes the host's

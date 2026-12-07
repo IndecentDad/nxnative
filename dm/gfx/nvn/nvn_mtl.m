@@ -18994,10 +18994,16 @@ static int up_mfx_color(const void *code, size_t n) {
     if (!part && !up_mfx_has_pow(code, n) && up_mfx_squares(code, n)) return UP_COLOR_ROOT;
     return enc32 && dec32 && !enc16 && !dec16 ? UP_COLOR_LINEAR : dec16 && !enc16 && !enc32 && !dec32 ? UP_COLOR_SRGB : UP_COLOR_KEEP;
 }
-// Whether cs is one of the game's upscaler shaders (DM_GAME_UPSCALER_KEYS: comma-separated 16-digit keys)
-static int up_mfx_named(NvShader *cs) {
-    for (const char *k = DM_GAME_UPSCALER_KEYS; *k; k += k[16] == ',' ? 17 : 16) if (!strncmp(k, cs->key, 16)) return 1;
+static int up_mfx_has_key(const char *keys, const char *key) {
+    for (const char *k = keys; *k; k += k[16] == ',' ? 17 : 16) if (!strncmp(k, key, 16)) return 1;
     return 0;
+}
+// The verified VR terminal still sees the native network's output. A refused replacement can run that dispatch in the same frame.
+static int up_mfx_named(NvShader *cs) {
+    if (up_mfx_has_key(DM_GAME_UPSCALER_KEYS, cs->key)) return 1;
+    if (!up_mfx_has_key(DM_GAME_UPSCALER_TERMINAL_KEYS, cs->key)) return 0;
+    const char *build = dm_main_build();
+    return build && !strcmp(build, DM_GAME_UPSCALER_TERMINAL_BUILD);
 }
 static void up_mfx_read_color(NvShader *cs, const NVNshaderData *sd) {
     if (cs->up_color || !DM_GAME_UPSCALER_N || !up_mfx_on() || !up_mfx_named(cs)) return;

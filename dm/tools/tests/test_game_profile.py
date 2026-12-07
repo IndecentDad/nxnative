@@ -1,5 +1,5 @@
 # dm/games/game.py's profile-key validation, on a synthetic profile: pso_gpu (the GPU architectures the app's offline pipeline archive is made for, beside pso_mtl4) takes, none and no others,
-# and a profile without the key generates its header unchanged; the game's upscaler shaders (the launcher's Game's upscaler) are the compute shaders its shader map found in an NDSR pack, under any name or container
+# and a profile without the key generates its header unchanged; the game's upscaler shaders come from its shader map.
 from pathlib import Path
 import os
 import subprocess
@@ -61,7 +61,8 @@ def macros(shader_map):
         (Path(d, ID) / 'game.tsv').write_text(TSV)
         if shader_map is not None: (Path(d, ID) / 'shader_map.tsv').write_text(shader_map)
         subprocess.run([sys.executable, str(GAME), 'header', ID, str(Path(d, ID) / 'game.h')], env={**os.environ, 'DM_GAMES_DIR': d}, check=True, capture_output=True)
-        return [l for l in (Path(d, ID) / 'game.h').read_text().splitlines() if 'UPSCALER' in l]
+        return [l for l in (Path(d, ID) / 'game.h').read_text().splitlines()
+                if l.startswith(('#define DM_GAME_UPSCALER_KEYS ', '#define DM_GAME_UPSCALER_N '))]
 
 
 class UpscalerKeys(unittest.TestCase):
@@ -69,7 +70,20 @@ class UpscalerKeys(unittest.TestCase):
         none = ['#define DM_GAME_UPSCALER_KEYS ""', '#define DM_GAME_UPSCALER_N 0']   # the launcher hides the setting
         self.assertEqual(macros(None), none)
         self.assertEqual(macros(MAP.split('cs_other.bin')[0]), none)
-        self.assertEqual(macros(MAP), ['#define DM_GAME_UPSCALER_KEYS "7629d857a0a93833,805f2de96bd6d78d,c2fc2ddd604c25e7,c56db3d5a0f1b5af,ddc729bcdb4c8df9,fa3033d05c0a41d6"', '#define DM_GAME_UPSCALER_N 6'])
+        self.assertEqual(macros(MAP), ['#define DM_GAME_UPSCALER_KEYS "7629d857a0a93833,c56db3d5a0f1b5af"',
+                                       '#define DM_GAME_UPSCALER_N 2'])
+
+    def test_oot_vr_terminal_keys(self):
+        sys.path.insert(0, str(REPO / 'dm/games'))
+        import game
+        profile = game.load('0400486024DEC000')
+        build, keys = game.upscaler_terminals(profile)
+        self.assertEqual(build, profile.builds()['v131072']['main'])
+        self.assertEqual(keys, sorted(('aad7ea7e5c02f41d', 'b106afba1a18faa9', 'fa3033d05c0a41d6',
+                                       '04135bb812a0d66e', '8df148d58b7cbe8e', 'd99fbeeb53d38847')))
+        for title in ('040074A01BF12000', '0400C3F00006E000', '01008CF01BAAC000', '010015100B514000'):
+            with self.subTest(title=title):
+                self.assertEqual(game.upscaler_terminals(game.load(title)), ('', []))
 
 
 if __name__ == '__main__':
