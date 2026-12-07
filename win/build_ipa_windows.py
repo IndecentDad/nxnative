@@ -115,6 +115,52 @@ def main():
                 raise BuildError(f'{why} (full output: {log})')
             return 0
         up.run = run_windows
+
+        def shader_translator_windows(repo, work, env, logs):
+            import tempfile
+            gfx = repo / 'dm/gfx'
+            project = gfx / 'tools/dmsh_xlate'
+            sys.path.insert(0, str(gfx / 'tools'))
+            import dmsh_chain
+            expected = dmsh_chain.xlate_source_sha()
+            vendors = repo / 'dm/third_party/ryujinx'
+            sources = [project / 'Program.cs', project / 'dmsh_xlate.csproj']
+            sources += sorted(p for p in vendors.rglob('*')
+                              if p.suffix in ('.cs', '.csproj', '.glsl', '.props') and
+                              not {'obj', 'bin'}.intersection(p.relative_to(vendors).parts))
+            key = up.fingerprint(('files', sources), 'managed Windows translator')
+            cache = work / 'tools' / ('dmsh_xlate-' + key[:16])
+            tool = cache / 'dmsh_xlate_bin' / 'dmsh_xlate'
+
+            def matches(path):
+                dll = path.with_suffix('.dll')
+                if not dll.is_file():
+                    return False
+                result = subprocess.run(['dotnet', str(dll), '--source-sha'], env=env, timeout=60,
+                                        capture_output=True, text=True)
+                return result.returncode == 0 and result.stdout.strip() == expected
+
+            if not matches(tool):
+                cache.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(prefix='dmsh-xlate-', dir=cache.parent) as temp:
+                    staging = Path(temp)
+                    built = staging / 'dmsh_xlate_bin' / 'dmsh_xlate'
+                    up.run(['dotnet', 'build', project, '-c', 'Release', '-v', 'quiet', '-p:PublishAot=false',
+                            '-p:UseAppHost=false', '-p:PublishReadyToRun=false',
+                            '--artifacts-path', staging / 'artifacts', '-o', built.parent],
+                           logs / 'dmsh_xlate_build.log', env=env)
+                    if not matches(built):
+                        raise BuildError('the managed Windows shader translator does not match checked-out source')
+                    try:
+                        built.parent.rename(tool.parent)
+                    except OSError:
+                        if not matches(tool):
+                            raise BuildError(f'cannot publish the source-verified translator at {tool.parent}')
+            up.say(f'Windows shader translator: verified embedded source {expected}')
+            return tool
+
+        up.shader_translator = shader_translator_windows
+        up.translator_key = lambda xlate: ('files', sorted(xlate.parent.glob('*.dll')))
         # Upstream now expects a committed native nx_extract. Windows has no such
         # binary: build the same source as a Windows apphost and keep it only for
         # this build process, then verify its embedded source fingerprint.

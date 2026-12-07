@@ -60,7 +60,7 @@ def check_tools():
     for b in strict():
         m = OWN.fullmatch(b)
         if m: own.append((m[1], m[2], m[3]))   # (lock key, tested, actual)
-        elif os.name == 'nt' and (b.startswith('xlate_source: lock ') or (b.startswith('spirv-cross: lock ') and not b.endswith(' / actual missing'))):
+        elif os.name == 'nt' and b.startswith(('dmsh_xlate_managed: lock ', 'xlate_source: lock ', 'spirv-cross: lock ')) and not b.endswith(' / actual missing'):
             platform_tools = True   # Windows apphost/source packaging and PE SPIRV-Cross differ from the locked Mac binaries; TOOL_FP records actual source/version per shader
         elif not (b.startswith('metal_iphoneos: ') and b.endswith(' / actual missing') and not ios_target()): bad.append(b)   # a Mac without the iOS platform
     if bad: return bad
