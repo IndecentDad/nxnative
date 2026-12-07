@@ -11835,8 +11835,8 @@ static NSArray<WarmTask *> *warm_parse_cap(NSArray<NSString *> *paths, long *lin
             NSArray<NSString *> *c = [line componentsSeparatedByString:@"\t"];
             WarmTask *t = nil;
             if (([c[0] isEqualToString:@"S"] && c.count >= 3) || ([c[0] isEqualToString:@"C"] && c.count >= 2)) {
-                if (!c[1].length || warm_stale(c[1], stale)) continue;
                 int shader = [c[0] isEqualToString:@"S"];
+                if ((limit && shader) || !c[1].length || warm_stale(c[1], stale)) continue;
                 int stage = stage_of(warm_map_stage(c[1]));   // Same stage as the live loader: NVN2 task/mesh 6/7 occupy host slots 3/4. Warm loads share one object per name.
                 if (stage < 0 || (!shader && stage != 5) || (shader && [seen_shader containsObject:c[1]])) continue;
                 if (shader) [seen_shader addObject:c[1]];
@@ -12172,9 +12172,13 @@ static void warm_start(void) {
     if (limit) {
         uint64_t start = os_proc_available_memory();
         g_mobile_warm_floor = start - start / 4;
+        // Preserve more headroom on 6–8 GiB iPhones. Larger iPads retain the 25% allowance.
+        uint64_t phone_floor = start - start / 8;
+        if (phone_floor > (7ull << 30)) phone_floor = 7ull << 30;
+        if (g_mobile_warm_floor < phone_floor) g_mobile_warm_floor = phone_floor;
         if (!start) g_mobile_warm_floor = 1;
         if (start > (1ull << 30) && g_mobile_warm_floor < (1ull << 30)) g_mobile_warm_floor = 1ull << 30;
-        MLOG("pipeline prewarm: OoT bounded startup, up to %ld entries, device history first", limit);
+        MLOG("pipeline prewarm: OoT bounded startup, up to %ld pipeline entries, device history first", limit);
     }
 #endif
     warm_load_begin();

@@ -145,7 +145,7 @@ int main(int argc, char **argv) { @autoreleasepool {
     // The bounded parser counts accepted rows across prioritized lists, including rows grouped into one task.
     NSString *device = [root stringByAppendingPathComponent:@"device.tsv"], *seed = [root stringByAppendingPathComponent:@"seed.tsv"];
     pso_key first = key_at(vs, fs, 16), second = key_at(vs, fs, 0), third = key_at(vs, fs, 8);
-    put(device, [@"C\tmissing\n" stringByAppendingString:row_of(&first)]);
+    put(device, [@"S\twarm-vs\t0\nC\tmissing\n" stringByAppendingString:row_of(&first)]);
     put(seed, [NSString stringWithFormat:@"%@%@%@", row_of(&first), row_of(&second), row_of(&third)]);
     long limited = 0;
     NSArray<WarmTask *> *priority = warm_parse_cap(@[device, seed], &limited, 2);
