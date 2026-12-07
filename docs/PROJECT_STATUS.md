@@ -5,7 +5,7 @@
 - The isolated `feature/oot-mobile-optimization` branch starts at published customized main `c268e717`. The rollback reference is `rollback/pre-oot-mobile-optimization-c268e717`. The playable December 6 IPA and its matching GameData are the comparison pair.
 - Scope is iOS title `0400486024DEC000` update `v131072` (profile version 1.1.1). The branch adds 40 FPS for the verified build, opt-in thread budgeting and bounded prewarm, and recognizes the VR terminal upscalers. [Source comparison, build paths, A/B procedure and rollback](oot-mobile-optimization.md).
 - The feature worktree at `F:/NXNative/1_Development/Worktrees/oot-mobile-optimization` is linked to `F:/NXNativeWindows`. The Windows build verifies and reuses the existing RomFS. It expects shader chain `c1a21333f502` and needs matching GameData.
-- Windows stopped reporting progress at 22,260 of 42,847 shaders on build source `f85f9f2a34f8`. At 15:30 UTC on December 7 the host became unreachable over SSH. The current IPA and GameData are pending. When the PC is reachable, identify the build process before retrying from its existing shader cache.
+- The original Windows build resumed without duplication and completed on `f85f9f2a34f8`: all 42,847 shaders compiled, then IPA and matching GameData passed structure, metadata, CRC, and SHA-256 checks. Artifacts are in `/volume1/Media/iOS/Zelda Ocarina of Time/Mobile Optimization/f85f9f2a34f8/`. The prior playable pair remains in place. Device validation is pending; `origin/main` remains `c268e717`.
 
 ## Current architecture
 
