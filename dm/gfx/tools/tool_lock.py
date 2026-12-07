@@ -13,7 +13,11 @@ def sha16(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest()[:16]
 def tools_now(check_metal=True):
     """Actual tool fingerprints: the translator (a native executable that holds the Ryujinx shader library), spirv-cross, metal compiler (macOS / iOS)"""
     xl = os.path.join(XLATE_DIR, 'dmsh_xlate')
-    t: dict = {'dmsh_xlate': sha16(xl) if os.path.isfile(xl) else 'missing'}
+    name = 'dmsh_xlate'
+    if os.name == 'nt':
+        xl += '.dll'
+        name = 'dmsh_xlate_managed'
+    t: dict = {name: sha16(xl) if os.path.isfile(xl) else 'missing'}
     t['xlate_source'] = xlate_embedded()
     sc = shutil.which(SPIRV_CROSS)
     t['spirv-cross'] = sha16(sc) if sc else 'missing'

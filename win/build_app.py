@@ -311,7 +311,9 @@ def main():
         stamp = shader_lib.read_stamp(msl_lib)
         if stamp.get('game') != game or stamp.get('inputs') != inputs: die(f'the iOS shader libraries {msl_ios}/{msldir} are not a full build from this profile\'s current tables (inputs {inputs})')
         c1 = gd / 'c1_full.tsv'
-        if not (c1.exists() and c1.read_text(encoding='utf-8').splitlines()[:1] and c1.read_text(encoding='utf-8').splitlines()[0].startswith(f'# chain b-{v} inputs {inputs} ')):
+        stamp_header = shader_lib.table_head(msl_lib)
+        header = c1.read_text(encoding='utf-8').splitlines()[:1] if c1.is_file() else []
+        if not header or not (header[0] == stamp_header or header[0].startswith(stamp_header + ' ')):
             die(f'{c1} is missing or not made from these libraries (chain {v}, inputs {inputs})')
 
     sdk = tc.ios_sdk() or die('no iPhoneOS SDK: set NXW_IOS_SDK (win/sdk/extract_xip.py extracts it from Xcode.xip)')
