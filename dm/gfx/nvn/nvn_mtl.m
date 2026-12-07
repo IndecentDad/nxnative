@@ -6857,9 +6857,10 @@ static NSString *pso_user_path(void) {
 static FILE *g_pso_user; static int g_pso_user_checked;
 static NSMutableSet<NSString *> *g_pso_user_seen;
 static int mobile_warm_on(void) {
-#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+#if TARGET_OS_IPHONE
     const char *env = getenv("DM_OOT_PSO_BOUNDED");
-    return env && !strcmp(env, "1") && !strcmp(dm_main_build(), DM_GAME_MOBILE_PSO_WARM_BUILD);
+    return DM_GAME_MOBILE_PSO_WARM && env && !strcmp(env, "1") &&
+           !strcmp(dm_main_build(), DM_GAME_MOBILE_PSO_WARM_BUILD);
 #else
     return 0;
 #endif
@@ -11880,12 +11881,12 @@ static NSArray<WarmTask *> *warm_parse_cap(NSArray<NSString *> *paths, long *lin
 static NSArray<WarmTask *> *warm_parse(NSArray<NSString *> *paths, long *lines) {
     return warm_parse_cap(paths, lines, 0);
 }
-#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+#if TARGET_OS_IPHONE
 static uint64_t g_mobile_warm_floor;
 static _Atomic int g_mobile_warm_stopped;
 #endif
 static int mobile_warm_should_stop(void) {
-#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+#if TARGET_OS_IPHONE
     if (!g_mobile_warm_floor) return 0;
     if (atomic_load(&g_mobile_warm_stopped)) return 1;
     uint64_t left = os_proc_available_memory();
@@ -12167,7 +12168,7 @@ static void warm_start(void) {
     NSArray<NSString *> *paths = warm_paths(getenv("DM_PSO_MANIFEST"));
     if (!paths) return;
     const long limit = mobile_warm_on() ? 6000 : 0;
-#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+#if TARGET_OS_IPHONE
     if (limit) {
         uint64_t start = os_proc_available_memory();
         g_mobile_warm_floor = start - start / 4;
@@ -17961,7 +17962,7 @@ static const char *cctx_snap(void) {
 // When the game itself asks for 30 fps (pacing by the game's present interval, interval 2, hle_nvn.c) the display link runs at 30 Hz too: games whose logic counts frames, such as Engage, are not pulled up to 60 fps by the display link on iOS
 __attribute__((weak)) int nvn_game_fps(void) { return 60; }   // hle_nvn.c provides the strong definition
 int mtl_fps_target(void) { static int env = -2; if (env == -2) { const char *e = getenv("DM_FPS"); env = e ? atoi(e) : -1; if (env != 30 && env != 60) env = -1; else MLOG("DM_FPS=%d: frame rate pinned by the test switch", env); }
-    int g = nvn_game_fps(); return env > 0 ? env : g == 30 || g == 120 ? g : 60; }
+    int g = nvn_game_fps(); return env > 0 ? env : g == 30 || g == 40 || g == 120 ? g : 60; }
 // Hand a submission to the GPU in segments (DM_NVN_CUT=draw count, 0 = off; default 64): when the game holds back the next frame's submit until this frame's GPU work is done (The Legend of Zelda: Breath of the Wild: the main thread's nvnSyncWait on the fence of the frame just submitted),
 // the GPU sits idle for the milliseconds the host spends translating inside the submit (in the shrine each frame is GPU 13 ms + translation 7 ms back to back). Each time this many draws have accumulated, the command buffer encoded so far is committed between two passes: the GPU runs the earlier passes while the CPU translates the later ones.
 // Cut only when no encoder is open and no pass is deferred / merged / hoisted; commit this batch's uploads first (later draws use them). The fence signal and completion work stay on the last segment only: the queue executes in commit order and every encoder starts with a queue barrier
@@ -19660,6 +19661,7 @@ static void link_sync(void) {   // Called every frame by the game's present thre
     if (g_rescue_mode) want = 0;
     pthread_mutex_unlock(&g_pq_mu);
     if (want && mtl_fps_target() == 30 && link_30hz()) want = 3;   // Power-saving mode: display link at 30 Hz
+    if (!g_present_link_env && want && mtl_fps_target() == 40) want = 2;   // A 25 ms hold uses three display-link ticks at 120 Hz
     if (want) front_screen_match(want == 3 ? 30 : want == 2 ? 120 : 60);   // the game's rate: a variable-refresh screen goes to a fixed-rate mode at a multiple where it has one
     static int vrr_was; int vrr = want == 1 && link_vrr_120();   // variable-refresh fullscreen that kept its mode: the 120 Hz link paces the 60 (link_vrr_120)
     if (vrr != vrr_was) { vrr_was = vrr; MLOG("display link: %s (frame %llu)", vrr ? "120 Hz in fullscreen on a variable-refresh screen, a frame every other tick (DM_PRESENT_LINK=1 keeps 60 Hz)" : "60 Hz again (window, fixed-rate screen or another frame rate)", (unsigned long long)atomic_load(&g_cur_frame)); }

@@ -79,6 +79,7 @@ def build(gid, patched, control, other_programs=()):
         if cond == 'mac-mic': return mac_mic
         if cond == 'languages>1': return len(langs) > 1
         if cond.startswith('fixups:'): return cond[7:] in keys
+        if cond.startswith('main-build:'): return bool(keys.get('BUILD_ID')) and keys['BUILD_ID'] == g.get(cond[11:], '')
         if cond.startswith('gfxapi:'): return os.environ.get('GFXAPI', '') == cond[7:]
         if cond.startswith('platform:'): return platform == cond[9:]
         m = re.fullmatch(r'(DM_GAME_\w+)(!=|==)(.*)', cond)

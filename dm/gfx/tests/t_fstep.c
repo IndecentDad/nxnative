@@ -23,6 +23,19 @@ static void run(sim *m, int n, double w, int kmin, int kmax, int fixed) {
 static void hitch(sim *m) { run(m, 7, 1.6, 1, 3, 0); }
 
 int main(void) {
+    {
+        nvn_fstep s = {.per_vsync = 2, .t120 = 1};
+        check(nvn_fstep_next(&s, 0, 0, 3, 4, 0, 0) == 3 && s.k == 3,
+              "40 fps starts at three ticks");
+        for (int i = 0; i < 40; i++) nvn_fstep_next(&s, 4, 4, 3, 4, 0, 0);
+        check(s.k == 4, "40 fps under sustained load falls to four ticks");
+        for (int i = 0; i < 180; i++) nvn_fstep_next(&s, s.k, 2, 3, 4, 0, 0);
+        check(s.k == 3, "40 fps recovers from a longer hold");
+        check(nvn_fstep_cap(40, 0, 1) == 30 && nvn_fstep_next(&s, 3, 2, 4, 4, 0, 0) == 4,
+              "40 fps observes the thermal cap in the same tick units");
+        check(nvn_fstep_cap(40, 60, 0) == 60 && nvn_fstep_cap(40, 30, 0) == 30,
+              "40 fps follows movie cadence");
+    }
     {   // 120 fps (hle_nvn.c fps_high): kmin 1, kmax 2, in ticks of 1/120 s. The target follows the hold, so a hold above what frames take is the game at the right speed
         sim m = {0}; m.s.per_vsync = 2; m.s.no_payback = 1;
         run(&m, 120, 0.7, 1, 2, 0); check(m.s.k == 1, "120 fps: frames of 5.8 ms hold 120");

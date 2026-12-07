@@ -236,6 +236,9 @@ def header_one(g):
     warm_build = g.get('mobile_pso_warm_build', '')
     if warm_build and warm_build not in g.build_modules():
         sys.exit(f'{g.id}: mobile_pso_warm_build must name a registered main build ID')
+    fps40_build = g.get('mobile_40fps_build', '')
+    if fps40_build and fps40_build not in g.build_modules():
+        sys.exit(f'{g.id}: mobile_40fps_build must name a registered main build ID')
     dbr = g.get('draw_barriers', 'full')   # how draw passes are ordered (nvn_mtl.m barrier_game): full = each waits for all earlier GPU work, game = by the game's own barriers, so vertex work overlaps the previous pass's fragments
     if dbr not in ('full', 'game'): sys.exit(f'{g.id}: draw_barriers must be full or game: {dbr}')
     gts = g.get('gpu_timestamps', 'submission')   # counter timestamps (nvn_mtl.m rep_ticks): submission = one time per submission, segment = the GPU start / end of the segment holding the report
@@ -305,6 +308,8 @@ def header_one(g):
          f'#define DM_GAME_MOBILE_RT_BUDGET_BUILD {q(rt_build)}',
          f'#define DM_GAME_MOBILE_PSO_WARM {int(bool(warm_build))}',
          f'#define DM_GAME_MOBILE_PSO_WARM_BUILD {q(warm_build)}',
+         f'#define DM_GAME_MOBILE_40FPS {int(bool(fps40_build))}',
+         f'#define DM_GAME_MOBILE_40FPS_BUILD {q(fps40_build)}',
          f'#define DM_GAME_VCONV_RANGE {int(vcr == "on")}',
          *([f'#define DM_GAME_NVN_API_MAJOR {api.split(".")[0]}', f'#define DM_GAME_NVN_API_MINOR {api.split(".")[1]}'] if g.get('device_api', '') else []),   # without the key: by the SDK version (hle_nvn.c nvn_api)
          '']

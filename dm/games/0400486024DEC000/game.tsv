@@ -18,6 +18,7 @@ package	v131072
 shader_versions	v131072
 mobile_rt_budget_build	e0f3ccfaf50065ae4ea01eb5aeb13b1a
 mobile_pso_warm_build	e0f3ccfaf50065ae4ea01eb5aeb13b1a
+mobile_40fps_build	e0f3ccfaf50065ae4ea01eb5aeb13b1a
 
 # ---- Files ----
 modules	main subsdk0 sdk

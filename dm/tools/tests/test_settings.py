@@ -31,6 +31,8 @@ class FrameRateOption(unittest.TestCase):
                 self.assertEqual(fps['options'],[['30','30 fps'],['60','60 fps']]+([['120','120 fps']] if has else []),(gid,platform))
 
 class MobilePerformanceSettings(unittest.TestCase):
+    oot_build = '# BUILD_ID\te0f3ccfaf50065ae4ea01eb5aeb13b1a\n'
+
     def test_only_ocarina_on_ios(self):
         cases = (
             ('0400486024DEC000', 'ios', True), ('0400486024DEC000', 'mac', False),
@@ -38,12 +40,31 @@ class MobilePerformanceSettings(unittest.TestCase):
             ('01008CF01BAAC000', 'ios', False), ('010015100B514000', 'ios', False),
         )
         with tempfile.TemporaryDirectory() as tmp, patch.object(settings.nacp, 'languages', return_value=['en-US']):
-            (Path(tmp) / 'main.fixups.tsv').write_text('')
+            (Path(tmp) / 'main.fixups.tsv').write_text(self.oot_build)
             for game, platform, expected in cases:
                 with self.subTest(game=game, platform=platform), patch.dict(settings.os.environ, {'SETTINGS_PLATFORM': platform}):
                     rows = settings.build(game, tmp, 'unused')['settings']
                     for env in ('DM_MOBILE_RT_BUDGET', 'DM_OOT_PSO_BOUNDED'):
                         self.assertEqual([r['default'] for r in rows if r['env'] == env], ['0'] if expected else [])
+            (Path(tmp) / 'main.fixups.tsv').write_text('# BUILD_ID\t00000000000000000000000000000000\n')
+            rows = settings.build('0400486024DEC000', tmp, 'unused')['settings']
+            self.assertTrue({'DM_MOBILE_RT_BUDGET', 'DM_OOT_PSO_BOUNDED'}.isdisjoint(r['env'] for r in rows))
+
+    def test_40_fps_requires_oot_profile_and_frame_step(self):
+        cases = (('0400486024DEC000', 'ios', True, True),
+                 ('0400486024DEC000', 'ios', False, False),
+                 ('0400486024DEC000', 'mac', True, False),
+                 ('040074A01BF12000', 'ios', True, False),
+                 ('0400C3F00006E000', 'ios', True, False),
+                 ('01008CF01BAAC000', 'ios', True, False),
+                 ('010015100B514000', 'ios', True, False))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(settings.nacp, 'languages', return_value=['en-US']):
+            for game, platform, has_stub, expected in cases:
+                with self.subTest(game=game, platform=platform, stub=has_stub), patch.dict(settings.os.environ, {'SETTINGS_PLATFORM': platform}):
+                    (Path(tmp) / 'main.fixups.tsv').write_text(self.oot_build + ('# FRAME_STEP_120\t1\n' if has_stub else ''))
+                    rows = settings.build(game, tmp, 'unused')['settings']
+                    options = [value for row in rows if row['env'] == 'DM_FPS_TARGET' for value, _ in row['options']]
+                    self.assertEqual('40' in options, expected)
 
 
 class UpscalerSetting(unittest.TestCase):
