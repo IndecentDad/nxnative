@@ -104,6 +104,22 @@ class SpinWaits(unittest.TestCase):
         self.assertIsNotNone(g)
         self.assertEqual(g['valid'], {4})
 
+    def test_lock_ignores_cmp_without_operands(self):
+        from types import SimpleNamespace
+        fns = [n for n in ast.parse((TOOLS / 'patch_nso.py').read_text()).body
+               if isinstance(n, ast.FunctionDef) and n.name in ('spin_norm', 'spin_lock')]
+        scope = {'re': re, 'ARM64_OP_IMM': ARM64_OP_IMM, 'ARM64_OP_MEM': ARM64_OP_MEM, 'ARM64_OP_REG': ARM64_OP_REG}
+        exec(compile(ast.Module(body=fns, type_ignores=[]), str(TOOLS / 'patch_nso.py'), 'exec'), scope)
+        mem = SimpleNamespace(index=0, disp=0, base=1)
+        reg = SimpleNamespace(type=ARM64_OP_REG, reg=8)
+        address = SimpleNamespace(type=ARM64_OP_MEM, mem=mem)
+        load = SimpleNamespace(mnemonic='ldxr', operands=[reg, address], reg_name=lambda _: 'w8', writeback=False)
+        ins = [load, SimpleNamespace(mnemonic='cmp', operands=[]), SimpleNamespace(mnemonic='b.ne', operands=[]),
+               SimpleNamespace(mnemonic='stxr', operands=[]), SimpleNamespace(mnemonic='cbnz', operands=[]),
+               SimpleNamespace(mnemonic='ret', operands=[])]
+        scope['spin_ins'] = lambda offset: ins[offset // 4] if 0 <= offset < 24 else None
+        self.assertIsNone(scope['spin_lock'](0))
+
     def test_rmw_ignores_short_store_operands(self):
         from types import SimpleNamespace
         fn = next(n for n in ast.parse((TOOLS / 'patch_nso.py').read_text()).body
