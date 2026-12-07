@@ -360,6 +360,8 @@ def main():
         if capture and not (gd / f).exists(): continue   # a capture IPA has no shader build: the tables it would stamp may not exist yet
         shutil.copy2(gd / f, dmres)
     if gfx == 'nvn':
+        if prof.get('mobile_pso_warm_build', '') and (gd / 'pso_mobile.tsv').is_file():
+            shutil.copy2(gd / 'pso_mobile.tsv', dmres)
         if (gd / 'cb_extent.tsv').exists(): shutil.copy2(gd / 'cb_extent.tsv', dmres)
         else: t(f'no {gd}/cb_extent.tsv: the host copies whole uniform bindings')
         # the shader pairs, beside the shader map where the pipeline prebuild reads them (nvn_mtl.m pso_prebuild): without them the app makes no pulling bases (build_ipa.sh)

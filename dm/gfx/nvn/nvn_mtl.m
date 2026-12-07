@@ -12070,6 +12070,10 @@ static NSArray<NSString *> *warm_paths(const char *e) {
     int has_user = user && [NSFileManager.defaultManager fileExistsAtPath:user];
     int user_first = mobile_warm_on();
     if (user_first && has_user) [all addObject:user];
+    if (user_first) {
+        NSString *route = [seed.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"pso_mobile.tsv"];
+        if (route && [NSFileManager.defaultManager fileExistsAtPath:route]) [all addObject:route];
+    }
     if ([NSFileManager.defaultManager fileExistsAtPath:seed]) [all addObject:seed];
     else MLOG("[RED] pipeline prewarm: seed list does not exist: %s", seed.UTF8String);
     if (!user_first && has_user) [all addObject:user];
