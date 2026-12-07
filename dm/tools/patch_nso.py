@@ -1604,6 +1604,7 @@ def spin_rmw(a):
     r = lambda x, i: x.reg_name(x.operands[i].reg)
     if len(l[1].operands) != 3 or l[1].operands[2].type != ARM64_OP_IMM or 'lsl' in l[1].op_str: return None
     base = l[0].operands[1].mem
+    if len(l[2].operands) != 3 or l[2].operands[2].type != ARM64_OP_MEM: return None
     if base.disp or base.index or l[2].operands[2].mem.base != base.base or l[2].operands[2].mem.disp: return None
     if r(l[1], 1) != r(l[0], 0) or r(l[2], 1) != r(l[1], 0) or r(l[3], 0) != r(l[2], 0) or l[3].operands[1].imm != a: return None
     k = l[1].operands[2].imm * (1 if l[1].mnemonic == 'add' else -1)

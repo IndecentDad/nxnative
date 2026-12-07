@@ -104,6 +104,19 @@ class SpinWaits(unittest.TestCase):
         self.assertIsNotNone(g)
         self.assertEqual(g['valid'], {4})
 
+    def test_rmw_ignores_short_store_operands(self):
+        from types import SimpleNamespace
+        fn = next(n for n in ast.parse((TOOLS / 'patch_nso.py').read_text()).body
+                  if isinstance(n, ast.FunctionDef) and n.name == 'spin_rmw')
+        scope = {'ARM64_OP_IMM': ARM64_OP_IMM, 'ARM64_OP_MEM': ARM64_OP_MEM}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(TOOLS / 'patch_nso.py'), 'exec'), scope)
+        mem = SimpleNamespace(base=1, disp=0, index=0)
+        ins = [SimpleNamespace(mnemonic='ldxr', operands=[None, SimpleNamespace(mem=mem)]),
+               SimpleNamespace(mnemonic='add', operands=[None, None, SimpleNamespace(type=ARM64_OP_IMM, imm=1)], op_str='add w1, w0, #1'),
+               SimpleNamespace(mnemonic='stxr', operands=[None, None]),
+               SimpleNamespace(mnemonic='cbnz', operands=[])]
+        scope['spin_ins'] = lambda offset: ins[offset // 4]
+        self.assertIsNone(scope['spin_rmw'](0))
 
 if __name__ == '__main__':
     unittest.main()
