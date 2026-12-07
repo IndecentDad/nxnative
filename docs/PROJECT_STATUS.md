@@ -2,11 +2,19 @@
 
 ## Current architecture
 
-- Canonical repository: https://github.com/IndecentDad/nxnative. Customized main is the only permanent branch and GitHub default. Integrate reviewed upstream/main changes into main.
-- Windows host: ssh nxwindows. The dirty primary checkout remains at D:\NXNativeWindows as the common Git repository; do not move it without migrating all linked worktrees.
-- Active Windows source worktree: F:/NXNative/1_Development/Worktrees/celeste-upstream-sync, branch codex/disco-upstream-sync at 9b440954; customized origin/main includes upstream/main 806fabe1. The D: primary checkout and existing game worktrees remain untouched.
-- Permanent NXNative development root and extracted SDKs: F:\NXNative\1_Development. Celeste ROMs, build data, shader caches, logs, and outputs remain under F:\NXNative\Celeste.
-- Original game archives remain on D:. The Celeste build and all game-specific artifacts stay in F:\NXNative\Celeste; other per-title workspaces retain their established paths.
+- Canonical repository: https://github.com/IndecentDad/nxnative. Customized main is the only permanent development branch and GitHub default; this build pass did not fetch or merge upstream.
+- Windows host: ssh nxwindows. The primary checkout is F:\NXNativeWindows on the dirty Overcooked worktree; those unrelated edits remain untouched. Clean build worktree: F:\NXNative\1_Development\Worktrees\disco-elysium-main.
+- The Ocarina mobile-optimization worktree remains experimental and is not merged. The Synology checkout /volume1/docker/nxnative still has unrelated Ocarina working changes on codex/sync-20261206; it was not reset.
+- SDK 27.2/build 24B8118 is F:\NXNative\1_Development\SDKs\Xcode_27.2\iPhoneOS.sdk; LLVM/Clang/ld64.lld 23.1.4 and Windows Metal 32023.850 are reused. Metal builds require the process-scoped --allow-other-metal; dmsh_chain.lock still requires 32023.922.4 and was not changed.
+- D:\NXNativeBuilds no longer exists. Seven stale Git worktree registrations for its absent folders were pruned on Dec 7; their branch refs were retained. Active F: worktrees and the dirty Overcooked checkout were untouched.
+
+## December 7 Echoes of Wisdom and Bananza rebuilds
+
+- Both builds use customized main source 17c92f6ba (main before this documentation-only commit), SDK 27.2/build 24B8118, Metal 32023.850 with process-scoped --allow-other-metal, and shader chain c1a21333f502. The strict Metal lock remains intact. Both used --gpu none; no offline pipeline archives were included, so the device creates/prewarms pipelines at runtime. Device gameplay testing remains pending.
+- Rewriter compatibility: the spin-wait scanner now bounds-checks malformed exclusive-store and compare operands before reading them. The two synthetic regressions and existing spin-wait suite pass (10 tests). Echoes rewriting completed all four modules; Bananza completed both modules.
+- Echoes of Wisdom v1.1.0/update v196608 (01008CF01BAAC000): built from the existing XCI + update NSP. Reused 10,971 extracted files and, on the final 17c92f6ba pass, all 9,858 compatible shader libraries; the initial compile built 9,858/9,858 with zero failures. Two shaders were reported as not proven bounded in c1_full.tsv; this is a static-analysis warning, not a compiler failure. Output: /volume1/Media/iOS/Zelda Echoes of Wisdom/EchoesOfWisdom.ipa (36,486,359 bytes; SHA-256 f29de30bf0e4fdfa595db34a8850b08a423e8b9304b5a7228923c826a33e5397) and TheLegendOfZeldaEchoesOfWisdom-data.zip (5,576,985,861 bytes; SHA-256 8f26a6b658917bf9f69d9deff2482cdef294ec5fe7070661ae71e8c0bb7fb243). Bundle ID matches the prior app. The previous shipped pair remains under Rollback-20261207-before-main-f707967b0-*.
+- Donkey Kong Bananza/update v458752 (040074A01BF12000): built from the existing base/update/dump with one DLC. The shader-only derived profile preserved registered module fixes while covering DLC-specific shader content. Compiled 23,636/23,636 libraries with zero cache reuse and no failures. Output: /volume1/Media/iOS/Donkey Kong Bananza/Donkey Kong Bananza.ipa (26,856,424 bytes; SHA-256 780715ec0319b3b0c0aebe28f4744068f9bd4ea4a3703e1827a8e97419ad9d5e) and Donkey Kong Bananza-data.zip (10,428,978,262 bytes; SHA-256 f0357007deb50506ece7c78bef262c7ed71831069a9420a5ade0569b3fe8ad10). Bundle ID matches the prior app. The dump has no control icon; the previous IPA was also iconless. The previous shipped pair remains under Rollback-20261207-before-main-17c92f6ba-*.
+- IPA structure/CRC, ARM64 executable type and 0755 executable mode, iOS SDK metadata, app identity, update version, shader-chain stamps, GameData manifest, DLC presence, ZIP CRCs, and transfer SHA-256 values were checked. Builds are unsigned; no saves were read or modified.
 
 ## Upstream and cleanup ‚Äî 2026-11-06
 
@@ -72,7 +80,7 @@
 - Windows validation on clean `D:\NXNativeBuilds\main-upstream-merge-validation`: builder, staging, and split-data suites pass (30 passed, 1 skipped); Python compilation passes. Fixed Windows-only `fcntl` and `SIGHUP` import failures in `shader_cache.py` and `build_ipa_from_nsp.py` (commits `c842b33b`, `ef613042`). Remaining blocker: upstream removed the committed managed translator DLL set when switching to native-only packaging; `win/doctor.py` reports the DLL missing, and the Windows wrapper still expects it. The old extraction-mode test also targets packager functions removed upstream and needs updating. No full Windows IPA build was attempted. Do not rebuild game ports as part of this sync; existing artifacts and records remain above, with device validation still required.
 
 
-## Celeste upstream integration and build+ßuÁ‚ùÁT 2026-11-17
+## Celeste upstream integration and build+ÔøΩuÔøΩÔøΩÔøΩT 2026-11-17
 
 - Upstream tip `fb18e83acd443aa2e7d94652538c021129696632` merged as `4ad360e58b81c3b69cc5eb859dd01c8c069c8dff`; Windows compatibility follow-up `7c83c1703c1295a1fcc39ee2f127e66ceed9a800` is pushed to customized `origin/main`. The primary Windows checkout stayed untouched.
 - Follow-up restores Windows operation with upstream native-only `nx_extract` packaging by building and source-verifying a temporary .NET Windows apphost; replaces POSIX process-group cleanup on Windows; aligns game/profile and translator APIs; normalizes shader virtual paths before grouping and regenerates the documented chain header to `1e3e632f2540`. Removed the obsolete `dm_mem_guard` call removed upstream.
@@ -110,14 +118,14 @@
 - Data ZIP is unchanged. The no-entitlement IPA was preserved as `Celeste.pre-entitlement-20261118.ipa`; the original 2026-10-31 rollback remains. SideStore reinstall and on-device status/runtime validation are still needed to confirm what the installed signature retains.
 
 
-## Celeste SideStore entitlement follow-up ∫w^~)ﬁt 2026-11-18
+## Celeste SideStore entitlement follow-up ÔøΩw^~)ÔøΩt 2026-11-18
 
 - Bundle ID in the entitlement-enabled IPA is still `org.nxnativewindows.01002b30028f6000`. Its executable requests `com.apple.developer.kernel.increased-memory-limit=true`; no NXNative identifier change is indicated.
 - SideStore issue [#1616](https://github.com/SideStore/SideStore/issues/1616) describes the same failure on free Apple teams: SideStore does not enable the modern `INCREASED_MEMORY_LIMIT` App ID capability through Developer Services v1, so the generated provisioning profile and installed signature omit it. The proposed SideSign fix [#4](https://github.com/SideStore/SideSign/pull/4) is still open as of this note.
 - This is downstream of the IPA request. Confirm the installed app's provisioning profile and executable signature contain the entitlement; setting the capability in the developer account alone may not mean SideStore included it in its installed profile. A reported workaround was enabling the App ID capability through Xcode, reimporting the IPA that carries the request, then reinstalling through SideStore. If the account is paid or the entitlement is present in the installed signature, investigate a different path.
 
 
-## Metroid Dread update+ßuÁ‚ùÁT 2026-11-18
+## Metroid Dread update+ÔøΩuÔøΩÔøΩÔøΩT 2026-11-18
 
 - Built title `010093801237C000`, v2.1.0/v327680, from customized source `64cfdac9e8130db1428798c7e0e93b7270013867` (upstream `fb18e83acd443aa2e7d94652538c021129696632`, merge `4ad360e58b81c3b69cc5eb859dd01c8c069c8dff`). Existing ROMs in `F:\\NXNative\\Metroid Dread` were left untouched.
 - No previous per-title build cache existed; old split data used chain `764aff238713`, incompatible with current `1e3e632f2540`. Fresh extraction/rewrite and 1,010 shader translations/Metal libraries were built in `F:\\Temp\\010093801237C000`; all 1,010 compiled successfully. New outputs/caches remain there for reuse.
