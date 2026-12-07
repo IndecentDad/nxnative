@@ -4,7 +4,7 @@
 
 - Canonical repository: https://github.com/IndecentDad/nxnative. Customized `main` is the sole permanent development branch and contains the complete Windows-compatible implementation and customizations. GitHub's default branch is `main`.
 - `upstream/main` is an external source of improvements; integrate applicable changes into customized `main`. The old policy that `main` mirrors upstream, permanent `windows/main`, `integration`, and `nx2` strategies are retired.
-- Windows primary builder: `D:\NXNativeWindows` through `ssh nxwindows`. Clean current `main` worktree: `D:\NXNativeBuilds\main-upstream-sync`. Inspect all worktrees and preserve local changes before editing or cleanup.
+- Windows primary checkout is `F:\NXNativeWindows`, reached through `ssh nxwindows`. Inspect the linked worktrees and preserve local changes before editing or cleanup.
 - Original downloads stay in `D:\Downloads`. Use `F:\Temp` (SSD) for temporary extraction, build data, shader caches, and staging. The GUI selects a per-title workspace under `F:\Temp\NXNative\SMB`; CLI builds should set `--work-dir F:\Temp\<title-id>` and `-o` when the final IPA needs a fixed existing destination.
 - Read [docs/branch-workflow.md](docs/branch-workflow.md) and [docs/windows-build-worker.md](docs/windows-build-worker.md) for the authoritative branch, checkout, and build path rules.
 
@@ -43,6 +43,6 @@
 
 ## Windows development environment
 
-- The established Windows builder is reached with `ssh nxwindows`; its original checkout is `D:\NXNativeWindows`.
-- Use isolated worktrees under `D:\NXNativeBuilds` for reconciliation and builds. Inspect their Git state first and preserve dirty worktrees and untracked credentials or game data.
+- The Windows feature worktrees are under `F:\NXNative\1_Development\Worktrees`. The OoT experiment uses `oot-mobile-optimization`; `celeste-upstream-sync` holds the December 6 candidate and its local diagnostics.
+- Inspect their Git state first and preserve dirty worktrees and untracked credentials or game data.
 - Validate with `win/doctor.py`; use the configured Windows SDK, translator DLL, Metal tools, and SPIRV-Cross. The upstream shader lock/checker may describe macOS binaries and must not be rewritten to claim Windows fingerprints.
