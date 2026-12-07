@@ -120,6 +120,19 @@ class DeriveProfile(Base):
         nsp.derive_profile(game.Game(self.src), self.pdir, 'v65536', self.ex, ['main'], app=TID + 0x1000, shader_only=True)
         self.assertEqual(game.Game(self.pdir).get('romfs_marker'), 'a/b')
 
+    def test_derived_profile_keeps_optimizations_only_for_the_reviewed_build(self):
+        profile = self.src / 'game.tsv'
+        profile.write_text(profile.read_text() + f'mobile_rt_budget_build\t{BID}\nmobile_40fps_build\t{BID}\n'
+                           f'mobile_pso_warm_build\t{BID}\nupscaler_terminals\t{BID} fedcba9876543210\n')
+        feature_keys = ('mobile_rt_budget_build', 'mobile_40fps_build', 'mobile_pso_warm_build', 'upscaler_terminals')
+        self.derive()
+        self.assertTrue(all(not game.Game(self.pdir).get(key, '') for key in feature_keys))
+        nso(self.ex / 'ExeFS/main', BID)
+        self.derive()
+        self.assertTrue(all(game.Game(self.pdir).get(key, '') for key in feature_keys))
+        self.derive(app=TID + 0x1000)
+        self.assertTrue(all(not game.Game(self.pdir).get(key, '') for key in feature_keys))
+
     def test_unchanged_inputs_keep_later_stages(self):
         self.assertEqual(self.derive(), '1.1.0')
         self.later_stages()
