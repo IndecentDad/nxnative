@@ -1,9 +1,15 @@
 # NXNative Project Status
 
+## Ocarina of Time mobile experiment
+
+- The isolated `feature/oot-mobile-optimization` branch starts at published customized main `c268e717`. The rollback reference is `rollback/pre-oot-mobile-optimization-c268e717`. The playable December 6 IPA and its matching GameData are the comparison pair.
+- Scope is iOS title `0400486024DEC000` update `v131072` (profile version 1.1.1). The branch adds 40 FPS for the verified build, opt-in thread budgeting and bounded prewarm, and recognizes the VR terminal upscalers. [Source comparison, build paths, A/B procedure and rollback](oot-mobile-optimization.md).
+- The feature worktree at `F:/NXNative/1_Development/Worktrees/oot-mobile-optimization` is linked to `F:/NXNativeWindows`. The Windows build verifies and reuses the existing RomFS. It expects shader chain `c1a21333f502` and needs matching GameData.
+
 ## Current architecture
 
 - Canonical repository: https://github.com/IndecentDad/nxnative. Customized main is the only permanent branch and GitHub default. Integrate reviewed upstream/main changes into main.
-- Windows host: ssh nxwindows. The dirty primary checkout remains at D:\NXNativeWindows as the common Git repository; do not move it without migrating all linked worktrees.
+- Windows host: ssh nxwindows. The primary checkout is F:/NXNativeWindows and shares its Git data with the linked worktrees. Preserve its existing local game changes.
 - Active Windows source worktree: F:/NXNative/1_Development/Worktrees/celeste-upstream-sync, branch codex/disco-upstream-sync at 9b440954; customized origin/main includes upstream/main 806fabe1. The D: primary checkout and existing game worktrees remain untouched.
 - Permanent NXNative development root and extracted SDKs: F:\NXNative\1_Development. Celeste ROMs, build data, shader caches, logs, and outputs remain under F:\NXNative\Celeste.
 - Original game archives remain on D:. The Celeste build and all game-specific artifacts stay in F:\NXNative\Celeste; other per-title workspaces retain their established paths.
