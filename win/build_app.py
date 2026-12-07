@@ -134,13 +134,19 @@ def dep_newer(o):
 
 
 def link(clang, sdk, objs, fws, embed_flags, out):
+    cwd = None
+    if tc.WINDOWS:
+        out = out.resolve()
+        cwd = out.parent
+        # Keep the command line below the Windows process limit with hundreds of objects.
+        objs = [os.path.relpath(obj.resolve(), cwd) for obj in objs]
     target = f'arm64-apple-ios{tc.setting("ios_deployment", tc.IOS_DEPLOYMENT)}'
     args = [str(clang), '-target', target, '-isysroot', str(sdk), '-fuse-ld=lld', '-fobjc-arc', *(['-Wl,-adhoc_codesign'] if os.environ.get('NXW_ENTITLEMENTS', '1') != '0' else []), '-o', str(out), *map(str, objs),
             '-Wl,-rpath,@executable_path/Frameworks', '-lobjc', '-lz', *[x for f in fws for x in ('-framework', f)], *embed_flags]
     rt = compat_rt_needed(clang)
     if rt: args.append(str(rt))
     t(f'link: {len(objs)} objects, {len(fws)} frameworks (ld64.lld)')
-    r = subprocess.run(args, capture_output=True, text=True)
+    r = subprocess.run(args, cwd=cwd, capture_output=True, text=True)
     if r.returncode: print(r.stderr[-6000:], file=sys.stderr); die('link failed')
 
 
@@ -153,6 +159,18 @@ def compat_rt_needed(clang):
 
 
 # ---- bundle ----
+def source_commit():
+    """The checkout that packed the IPA, with a marker for tracked local edits."""
+    try:
+        head = subprocess.run(['git', '-C', REPO, 'rev-parse', '--short=12', 'HEAD'],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        tracked = subprocess.run(['git', '-C', REPO, 'status', '--porcelain', '--untracked-files=no'],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return head + ('+dirty' if tracked else '') if head else None
+
+
 def info_plist(bundle_id, name, version, category, show_fps, lang, sdk_ver, sdk_build, icons):
     p = {
         'CFBundleDevelopmentRegion': 'en', 'CFBundleExecutable': 'DmIOS', 'CFBundleIdentifier': bundle_id, 'CFBundleInfoDictionaryVersion': '6.0',
@@ -389,6 +407,12 @@ def main():
     if not icon.exists(): t(f'no app icon ({icon} not found): the home-screen icon stays blank')
     with open(app / 'Info.plist', 'wb') as f:
         pl = info_plist(bundle_id, name, version, gp('app_category'), show_fps, lang, sdk_ver, sdk_build, icons)
+        commit = source_commit()
+        if commit:
+            pl['DMCommit'] = commit
+            t(f'source: {commit}')
+        if msldir.startswith('b-'):
+            pl['DMChain'] = msldir[2:]
         if env.get('DM_METAL_CAPTURE') == '1': pl['MetalCaptureEnabled'] = True; t('Metal frame capture: enabled (DM_METAL_CAPTURE=1)')   # the host's DM_GPU_CAPTURE switch
         sp = env.get('NXW_SPLIT_DATA', '')
         if sp and sp != '0':   # a split build: the app's "game data needed" screen (win/ios/DataHelp.m) names the data folder and its size
