@@ -6856,6 +6856,14 @@ static NSString *pso_user_path(void) {
 }
 static FILE *g_pso_user; static int g_pso_user_checked;
 static NSMutableSet<NSString *> *g_pso_user_seen;
+static int mobile_warm_on(void) {
+#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+    const char *env = getenv("DM_OOT_PSO_BOUNDED");
+    return env && !strcmp(env, "1") && !strcmp(dm_main_build(), DM_GAME_MOBILE_PSO_WARM_BUILD);
+#else
+    return 0;
+#endif
+}
 static FILE *pso_user_file(void) {
     if (g_pso_user_checked) return g_pso_user;
     g_pso_user_checked = 1;
@@ -6870,7 +6878,7 @@ static void pso_user_record(const char *fmt, ...) {
     if (!g_pso_user_seen) {
         g_pso_user_seen = [NSMutableSet set];
         NSString *seed = g_shmap_path ? [g_shmap_path.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"pso_manifest.tsv"] : nil;
-        NSMutableArray<NSString *> *paths = [NSMutableArray array]; if (seed) [paths addObject:seed]; NSString *user = pso_user_path(); if (user) [paths addObject:user];
+        NSMutableArray<NSString *> *paths = [NSMutableArray array]; if (seed && !mobile_warm_on()) [paths addObject:seed]; NSString *user = pso_user_path(); if (user) [paths addObject:user];
         for (NSString *path in paths) { NSString *txt = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
             for (NSString *old in [txt componentsSeparatedByString:@"\n"]) if (old.length && ![old hasPrefix:@"#"]) [g_pso_user_seen addObject:old]; }
     }
@@ -11808,8 +11816,8 @@ static void warm_enqueue(WarmItem *item) {
     atomic_store_explicit(&g_warm_ready, 1, memory_order_release);
     os_unfair_lock_unlock(&g_warm_lock);
 }
-// The lists' lines as tasks; *lines: the lines they hold
-static NSArray<WarmTask *> *warm_parse(NSArray<NSString *> *paths, long *lines) {
+// The lists' lines as tasks; *lines counts accepted rows after validation and deduplication.
+static NSArray<WarmTask *> *warm_parse_cap(NSArray<NSString *> *paths, long *lines, long limit) {
     NSMutableArray<WarmTask *> *tasks = [NSMutableArray array]; NSMutableDictionary<NSString *, WarmTask *> *pairs = [NSMutableDictionary dictionary];
     NSMutableSet<NSString *> *seen = [NSMutableSet set], *stale = [NSMutableSet set]; long n = 0;
     NSMutableSet<NSData *> *seen_k = [NSMutableSet set];   // rows recorded before pso_key_norm that are one pipeline now
@@ -11861,9 +11869,34 @@ static NSArray<WarmTask *> *warm_parse(NSArray<NSString *> *paths, long *lines) 
                 [tasks addObject:t];
             } else continue;
             n++;
+            if (limit && n >= limit) {
+                *lines = n;
+                return tasks;
+            }
         }
     }
     *lines = n; return tasks;
+}
+static NSArray<WarmTask *> *warm_parse(NSArray<NSString *> *paths, long *lines) {
+    return warm_parse_cap(paths, lines, 0);
+}
+#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+static uint64_t g_mobile_warm_floor;
+static _Atomic int g_mobile_warm_stopped;
+#endif
+static int mobile_warm_should_stop(void) {
+#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+    if (!g_mobile_warm_floor) return 0;
+    if (atomic_load(&g_mobile_warm_stopped)) return 1;
+    uint64_t left = os_proc_available_memory();
+    if (left >= g_mobile_warm_floor) return 0;
+    if (!atomic_exchange(&g_mobile_warm_stopped, 1))
+        MLOG("pipeline prewarm: OoT stopped at %llu MiB headroom (floor %llu MiB)",
+             (unsigned long long)(left >> 20), (unsigned long long)(g_mobile_warm_floor >> 20));
+    return 1;
+#else
+    return 0;
+#endif
 }
 static void warm_task(WarmTask *t) {
     @autoreleasepool {
@@ -11899,7 +11932,7 @@ static void warm_task(WarmTask *t) {
             g_warm_done++; return;
         }
         for (NSData *row in t->rs) {
-            if (atomic_load(&g_warm_stop)) break;
+            if (atomic_load(&g_warm_stop) || mobile_warm_should_stop()) break;
             [row getBytes:&sk length:sizeof sk];
             if (!vs || (t->fkey.length && !fs)) { g_warm_done++; continue; }
             id<MTLFunction> fsfn = nil;
@@ -11921,7 +11954,7 @@ static void warm_task(WarmTask *t) {
     }
 }
 static void warm_finish(void) {
-    if (g_warm_rps + g_warm_cps + g_warm_mps) { atomic_store(&g_sweep_warm, 1); arch_sweep(); }   // the lists asked for their pipelines: the files none was taken from go
+    if (!mobile_warm_on() && g_warm_rps + g_warm_cps + g_warm_mps) { atomic_store(&g_sweep_warm, 1); arch_sweep(); }   // only sweep after an exhaustive pass
     MLOG("pipeline prewarm done: shaders %llu / render pipelines %llu (specialized fragment skipped %llu) / compute pipelines %llu, background time %.1f ms; shader keys not in the shader map (another game version) %llu",
          (unsigned long long)g_warm_shaders, (unsigned long long)g_warm_rps, (unsigned long long)g_warm_skip_fz, (unsigned long long)g_warm_cps, (bp_now() - g_warm_t0) / 1e6, (unsigned long long)g_warm_skip_stale);
     if (g_warm_mps) MLOG("pipeline prewarm: %llu native task / mesh pipelines; so far %llu taken from the pipeline archive, %llu built and captured for it, %llu built without it",
@@ -11938,7 +11971,7 @@ static void warm_finish(void) {
     g_warm_dict = nil; g_warm_loads = nil;
     atomic_store(&g_warm_running, 0);
     arch_flush();   // the period of the recaptured bases (compaction finishes once it is written), after the prewarm stops recapturing them; recaptures still queued close it (arch_harvest)
-    @autoreleasepool { pso_prebuild_bg(); }   // then, once, the bases every shader pair's hybrid draws need
+    if (!mobile_warm_on()) { @autoreleasepool { pso_prebuild_bg(); } }   // an exhaustive pair pass would defeat the bounded startup
 }
 // The process is ending (dm_gfx_quit_begin, atexit): the prewarm and the pairs' prebuild take nothing more, so the archive's write does not share the compiler with them and no
 // capture joins a period after the exit handed it over; what they had not built is built at the next start. The compiles under way finish (the period's write waits for them)
@@ -11982,7 +12015,7 @@ static void warm_prepare(NSArray<WarmTask *> *tasks, long lines) {
     __block _Atomic long next = 0;
     dispatch_group_t g = dispatch_group_create();
     for (int w = 0; w < workers; w++) dispatch_group_async(g, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        for (;;) { long i = atomic_fetch_add(&next, 1); if (i >= n || atomic_load(&g_warm_stop)) break; warm_task(tasks[(NSUInteger)i]); }
+        for (;;) { long i = atomic_fetch_add(&next, 1); if (i >= n || atomic_load(&g_warm_stop) || mobile_warm_should_stop()) break; warm_task(tasks[(NSUInteger)i]); }
     });
     int shown = 0;
     while (dispatch_group_wait(g, dispatch_time(DISPATCH_TIME_NOW, 50 * (int64_t)NSEC_PER_MSEC))) {
@@ -12032,11 +12065,14 @@ static NSArray<NSString *> *warm_paths(const char *e) {
     NSMutableArray<NSString *> *all = [NSMutableArray array];
     // A profile without a bundled seed list still warms what this device recorded: returning here left pso_user.tsv growing at every start and never read, and the
     // pipeline archive never compacted (Donkey Kong Bananza: 2,132 lines unread, 88 archive files opened in 7 s)
+    NSString *user = pso_user_path();
+    int has_user = user && [NSFileManager.defaultManager fileExistsAtPath:user];
+    int user_first = mobile_warm_on();
+    if (user_first && has_user) [all addObject:user];
     if ([NSFileManager.defaultManager fileExistsAtPath:seed]) [all addObject:seed];
     else MLOG("[RED] pipeline prewarm: seed list does not exist: %s", seed.UTF8String);
-    NSString *user = pso_user_path();
-    if (user && [NSFileManager.defaultManager fileExistsAtPath:user]) [all addObject:user];
-    else MLOG("pipeline prewarm: this device's user list %s%s", user ? "does not exist yet: " : "has no path (neither DM_PSO_USER nor DM_SAVE is set)", user ? user.UTF8String : "");
+    if (!user_first && has_user) [all addObject:user];
+    if (!has_user) MLOG("pipeline prewarm: this device's user list %s%s", user ? "does not exist yet: " : "has no path (neither DM_PSO_USER nor DM_SAVE is set)", user ? user.UTF8String : "");
     return all.count ? all : nil;
 }
 // The prewarm lists' pipelines, captured into the archive and nothing kept: the lines a prepare step builds before the first frame (warm_parse, warm_task: the same decode, the same
@@ -12130,24 +12166,37 @@ static void warm_start(void) {
     if (g_warm_started++) return;
     NSArray<NSString *> *paths = warm_paths(getenv("DM_PSO_MANIFEST"));
     if (!paths) return;
+    const long limit = mobile_warm_on() ? 6000 : 0;
+#if TARGET_OS_IPHONE && DM_GAME_MOBILE_PSO_WARM
+    if (limit) {
+        uint64_t start = os_proc_available_memory();
+        g_mobile_warm_floor = start - start / 4;
+        if (!start) g_mobile_warm_floor = 1;
+        if (start > (1ull << 30) && g_mobile_warm_floor < (1ull << 30)) g_mobile_warm_floor = 1ull << 30;
+        MLOG("pipeline prewarm: OoT bounded startup, up to %ld entries, device history first", limit);
+    }
+#endif
     warm_load_begin();
     pso4_init();   // the pipeline archive opens before the prewarm builds from it
     g_warm_t0 = bp_now();
     atomic_store(&g_warm_running, 1);
     if (prepare_on()) {
-        long lines = 0; NSArray<WarmTask *> *tasks = warm_parse(paths, &lines);
+        long lines = 0; NSArray<WarmTask *> *tasks = warm_parse_cap(paths, &lines, limit);
         if (lines) warm_prepare(tasks, lines);
         else MLOG("pipeline prepare: the prewarm lists hold nothing to build");
         if (atomic_load(&g_warm_stop)) return;   // the process is ending: what is left is built at the next start
         warm_finish();
-        @autoreleasepool { prepare_prebuild(); }   // then the bases every shader pair's hybrid draws need, before the first frame too (once)
+        if (!limit) { @autoreleasepool { prepare_prebuild(); } }   // then the bases every shader pair's hybrid draws need, before the first frame too (once)
         return;
     }
     dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);   // Not optional background work: it decides whether the pipelines are ready before the player enters a run
     dispatch_queue_t q = dispatch_queue_create("dm.nvn.pso-warm", attr);
     atomic_store(&g_warm_bg, 1);
     dispatch_async(q, ^{ @autoreleasepool {
-        long lines = 0; for (WarmTask *t in warm_parse(paths, &lines)) { if (atomic_load(&g_warm_stop)) return; warm_task(t); }
+        long lines = 0; for (WarmTask *t in warm_parse_cap(paths, &lines, limit)) {
+            if (atomic_load(&g_warm_stop) || mobile_warm_should_stop()) break;
+            warm_task(t);
+        }
         if (!atomic_load(&g_warm_stop)) warm_finish();   // the process is ending: what is left is built at the next start
     } });
 }

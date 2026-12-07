@@ -30,7 +30,7 @@ class FrameRateOption(unittest.TestCase):
                 self.assertEqual(fps['default'],'60',gid)
                 self.assertEqual(fps['options'],[['30','30 fps'],['60','60 fps']]+([['120','120 fps']] if has else []),(gid,platform))
 
-class MobileThreadBudgetSetting(unittest.TestCase):
+class MobilePerformanceSettings(unittest.TestCase):
     def test_only_ocarina_on_ios(self):
         cases = (
             ('0400486024DEC000', 'ios', True), ('0400486024DEC000', 'mac', False),
@@ -42,7 +42,8 @@ class MobileThreadBudgetSetting(unittest.TestCase):
             for game, platform, expected in cases:
                 with self.subTest(game=game, platform=platform), patch.dict(settings.os.environ, {'SETTINGS_PLATFORM': platform}):
                     rows = settings.build(game, tmp, 'unused')['settings']
-                    self.assertEqual([r['default'] for r in rows if r['env'] == 'DM_MOBILE_RT_BUDGET'], ['0'] if expected else [])
+                    for env in ('DM_MOBILE_RT_BUDGET', 'DM_OOT_PSO_BOUNDED'):
+                        self.assertEqual([r['default'] for r in rows if r['env'] == env], ['0'] if expected else [])
 
 
 class UpscalerSetting(unittest.TestCase):

@@ -37,6 +37,7 @@ DM_SCREEN_ASPECT	choice	auto=Match screen?platform:ios,1.6=MacBook (16:10)?platf
 DM_PRESENT_SNAP	toggle	-	DM_GAME_PRESENT_SNAP	gfxapi:nvn	Performance	Frame buffering	Up to one frame more display latency.
 DM_PSO_MTL4	toggle	-	DM_GAME_PSO_MTL4|1	gfxapi:nvn	Performance	Metal 4 pipelines	Keeps a pipeline archive; uses more memory.
 DM_PSO_PREBUILD	toggle	-	1	gfxapi:nvn	Performance	Pipeline prebuild	The first start waits a few minutes for it, once.	needs=DM_PSO_MTL4=1
+DM_OOT_PSO_BOUNDED	toggle	-	0	DM_GAME_MOBILE_PSO_WARM==1&platform:ios	Performance	Bounded startup prewarm	Warms up to 6,000 entries starting with this device's gameplay history and leaves additional pipelines to demand.
 DM_NVN_ENC_THREAD	toggle	-	1|DM_GAME_ENC_THREAD	gfxapi:nvn	Performance	Encode thread
 DM_MOBILE_RT_BUDGET	toggle	-	0	DM_GAME_MOBILE_RT_BUDGET==1&platform:ios	Performance	Mobile thread budget	Limits the CPU time graphics threads declare so game workers have more room.
 DM_FPS_HOLD	toggle	on/off	DM_GAME_FPS_HOLD	DM_GAME_FPS_TARGET!=0	Performance	Hold frames when late

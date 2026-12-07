@@ -142,6 +142,22 @@ int main(int argc, char **argv) { @autoreleasepool {
         EXPECT("round trip: a Metal 4 descriptor", 1, ma && mb);
         EXPECT("round trip: the colour state left open", MTLPixelFormatUnspecialized, mb.colorAttachments[0].pixelFormat);
     }
+    // The bounded parser counts accepted rows across prioritized lists, including rows grouped into one task.
+    NSString *device = [root stringByAppendingPathComponent:@"device.tsv"], *seed = [root stringByAppendingPathComponent:@"seed.tsv"];
+    pso_key first = key_at(vs, fs, 16), second = key_at(vs, fs, 0), third = key_at(vs, fs, 8);
+    put(device, [@"C\tmissing\n" stringByAppendingString:row_of(&first)]);
+    put(seed, [NSString stringWithFormat:@"%@%@%@", row_of(&first), row_of(&second), row_of(&third)]);
+    long limited = 0;
+    NSArray<WarmTask *> *priority = warm_parse_cap(@[device, seed], &limited, 2);
+    EXPECT("bounded prewarm deduplicates before counting", 1, limited == 2 && priority.count == 1 && priority[0]->rs.count == 2);
+    if (priority.count && priority[0]->rs.count) {
+        pso_skey picked;
+        [priority[0]->rs[0] getBytes:&picked length:sizeof picked];
+        pso_skey expected = {0};
+        NSString *row = [row_of(&first) stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
+        EXPECT("device row parses", 0, pso_skey_parse([row componentsSeparatedByString:@"\t"][1].UTF8String, &expected));
+        EXPECT("device row first", 0, memcmp(&picked, &expected, sizeof picked));
+    }
     // the tool: 5 bases with a period of 2 captures
     NSString *bundle = [root stringByAppendingPathComponent:@"bundle"], *work1 = [root stringByAppendingPathComponent:@"work1"];
     NSString *rows = @"";
