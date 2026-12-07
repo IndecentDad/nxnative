@@ -150,7 +150,7 @@ def main():
         if jf.exists(): jf.unlink()
         if sdk.is_file() and int(g.get('sys_resource', '0') or '0', 0):
             sys.path.insert(0, str(REPO / 'dm/tools'))
-            import importlib; registered = importlib.import_module('sdk_patches').CUTS
+            import importlib; registered = getattr(importlib.import_module('sdk_patches'), 'CUTS', {})
             bid = up.build_id(sdk)
             if bid not in registered:
                 _, cuts = sdk_auto_cuts.for_nso(sdk, log=up.say)
