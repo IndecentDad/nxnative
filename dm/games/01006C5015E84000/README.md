@@ -14,7 +14,7 @@ The prior v1.0.13 package notes contain no device log or gameplay validation, de
 
 ## Upstream review — December 8, 2026
 
-Customized baseline: `64a55f60c`; upstream main reviewed: `12e5cb082`.
+Customized baseline: `64a55f60c`; latest upstream main reviewed on December 8: `2ee675e7e`.
 
 The customized baseline already implements Tap through `pad_layout touch`, passes unclaimed touches to the game in handheld mode, leaves the gear/menu visible, retains the simple and full virtual layouts, and supports physical controllers. This is the path used by issue #1959; no shared runtime patch was needed.
 
@@ -25,3 +25,6 @@ Reviewed upstream `7427dca25`, `3aa445087`, and `c718f7ea7` for startup prewarm 
 The upstream open-PR review found no pending Disco Elysium, Unity touch, or matching Windows build fix to apply. No experimental PR was used. The installed Windows Metal compiler is 32023.850; this build used the explicit process-scoped `--allow-other-metal` override. Upstream's strict tested compiler lock remains unchanged. Device rendering/gameplay validation is still required before merging the feature branch.
 
 The survey found one ordinary `.nro` and one `.nrr`; the Windows builder collected and rewrote the registered NRO successfully. Reviewed upstream `b4e003303` / `cc72698b0` for shared decompression and dictionary-compressed `.nro.zs` collection; this title has no `.nro.zs`, so no additional NRO code is needed. The main module BSS is 3.4 MB; the upstream large-module BSS backing and large-stack changes do not match this profile's measured module layout. No memory patch was added; device address-region use still requires a Mac/device bring-up.
+
+
+After `12e5cb082`, reviewed upstream commits `aaf55f166` (prewarm inbox seed importer), `c9c4ba8cc` (OPUS game port), `ce0df28a5` (GUI library discovery), and `2ee675e7e` (Skyrim default); none changes Disco or the relevant touch, NRO, Unity, or memory paths. The current upstream tree has no Disco profile or community `pso_manifest.tsv.gz`. Upstream also has a launcher command to download community prewarm manifests and the seed importer, but neither can supply data for this title yet; they were not added to this experimental branch. No relevant pending PR was found.
