@@ -11,7 +11,7 @@ package	v851968
 shader_versions	v851968
 modules	main subsdk0 sdk
 romfs_marker	Data/AmplifyTexture/0d06445cc08e1d1a9a28ab04e56a8e48.vtc2_nx
-zip_store	.assets:.bundle:.dat:.json:.resource:.ress:.metallib
+zip_store	.assets:.bundle:.dat:.json:.png:.resource:.ress:.vtc2_nx:.metallib
 mem_reserve	0x140000000
 mem_alias	0x118000000
 mem_stack	0x10000000
