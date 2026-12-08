@@ -30,6 +30,7 @@
 #   (i64, from the file start before version 5, from the entry after), the encrypted flag (u8) and the compression block size (u32). The FPakEntry is repeated in front of the data.
 #   The compression flags are no names: 1 zlib, 2 gzip, 4 custom; DRAGON QUEST XI S's engine uses 3, which is LZ5 2.0 (main exports LZ5_*; every block starts with its level, 0x2d = 45), and only the
 #   game's own decoder reads it (hle_oodle.c, through a decode function given to Pak.read).
+# Unreal Engine 4.21 version 7 keeps version 6 per-file entries and relative block offsets, adding a 16-byte encryption-key GUID before the encrypted-index flag. Its footer is 0x3d bytes; magic remains 0x2c bytes from EOF.
 # Unreal Engine 4.27 with bShareMaterialShaderCode off (OCTOPATH TRAVELER II: Majesty/Content/Paks/Majesty-Switch.pak, version 11, 3.3 GB / 376,601 files, index not encrypted, Zlib blocks)
 #   has no shader code archive at all: each material keeps its shaders in its own cooked package (.uexp) and the engine's global shaders are in Engine/GlobalShaderCache-SF_GLSL_SWITCH.bin,
 #   every shader an LSLG record stored without compression, as in a legacy pak (inline_shaders; shader_split.py ue_legacy_jobs reads them). Zlib and LZ4 blocks are decoded here (Pak.read).
@@ -152,7 +153,7 @@ class R:
         return self.raw(n)[:-1].decode('utf-8', 'replace') if n else ''
 
 LEGACY_FOOTER = (4, 5, 6)   # version 5 makes compressed block bounds relative to their entry
-LEGACY = (*LEGACY_FOOTER, 8, 9)   # per-file entries; version 9 may freeze them into a memory image. Version 8 (DRAGON BALL Z: KAKAROT, UE 4.2x) keeps version 4's index with the FPakEntry
+LEGACY = (*LEGACY_FOOTER, 7, 8, 9)   # per-file entries; version 7 adds the encryption-key GUID footer to version 6's entry layout; version 9 may freeze the index. Version 8 (DRAGON BALL Z: KAKAROT, UE 4.2x) keeps version 4's index with the FPakEntry
 #   compression method as an index (from 1) into the footer's method names, and version 11's footer: key GUID, encrypted flag, magic 0xcc from the end, five 32-byte names after the SHA-1
 LEGACY_METHODS = {1: 'Zlib', 2: 'Gzip', 3: 'LZ5', 4: 'Custom'}   # compression flags of a legacy pak (3: DRAGON QUEST XI S's engine, see the header)
 SHORT_V8_MAGIC_BACK = 0xac   # four compression method slots, with a one-byte method in each FPakEntry
@@ -181,10 +182,14 @@ def footer(f):
     """(encrypted index, index offset, index size, compression method names by number from 1, version); ValueError when the index does not lie inside the file"""
     back, ver = magic_back(f)
     if ver not in (*LEGACY, 11, 12): raise ValueError(f'pak version {ver}, only {", ".join(map(str, LEGACY))}, 11 and 12 are read')
-    if (ver in LEGACY_FOOTER) != (back == 0x2c) or (ver == 9) != (back == 0xcd): raise ValueError(f'a version {ver} pak footer with its magic {back:#x} bytes from the end, where that version has none')
+    if (ver in LEGACY_FOOTER and back != 0x2c) or (ver == 7 and back != 0x2c) or (ver == 9) != (back == 0xcd): raise ValueError(f'a version {ver} pak footer with its magic {back:#x} bytes from the end, where that version has none')
     if ver in LEGACY_FOOTER:
         f.seek(-0x2d, 2); ft = f.read(0x2d); ioff, isz = struct.unpack_from('<QQ', ft, 9)
         enc, methods = ft[0], [LEGACY_METHODS.get(i, f'flags {i}') for i in range(1, 8)]
+    elif ver == 7:
+        f.seek(-0x3d, 2); ft = f.read(0x3d)
+        enc = ft[16]; ioff, isz = struct.unpack_from('<QQ', ft, 25)
+        methods = [LEGACY_METHODS.get(i, f'flags {i}') for i in range(1, 8)]
     else:
         f.seek(-(back + 21), 2); ft = f.read(back + 21); k = 21
         ioff, isz = struct.unpack_from('<QQ', ft, k + 8)
@@ -348,7 +353,7 @@ class Keys:
 
 
 def pak6_entries(r, count, data_end, compact):
-    """Version 6's standard FPakEntry or the compact layout used by Borderlands 3.
+    """Version 6/7's standard FPakEntry or the compact layout used by Borderlands 3.
     Both have relative block offsets. The compact layout omits the hash and uses 64 KiB blocks.
     Validate the entire index before selecting a layout, since the footer is the same for both."""
     entry_format, stored_header = ('<qIIB', 18) if compact else ('<qqqi', 53)
@@ -401,14 +406,14 @@ class Pak:
             self.count = len(self.files)
             return
         self.mount = r.fstr(); self.count = r.take('<i')
-        if self.version == 6:
+        if self.version in (6, 7):
             start, errors = r.o, []
             for compact in (False, True):
                 r.o = start
                 try: self.stored_header, self.files = pak6_entries(r, self.count, ioff, compact)
                 except ValueError as e: errors.append(str(e)); continue
                 return
-            raise ValueError(f'{path}: neither version 6 index layout is valid: {"; ".join(errors)}')
+            raise ValueError(f'{path}: neither version {self.version} index layout is valid: {"; ".join(errors)}')
         if self.version in LEGACY:   # one FPakEntry per file, kept as parsed
             self.files = {}
             for _ in range(self.count):
@@ -756,13 +761,13 @@ def inline_in_containers(path):
 
 def pak_shader_sources(path, key=None):
     """(scan inline packages or adjacent IoStore bundles, try extracting shader archives).
-    Version 4 uses the inline scan. Versions 5, 6, 8 and 9 can supply both sources: .ushaderbytecode for extraction, and .uexp, a global shader cache or adjacent inline export bundles.
+    Version 4 uses the inline scan. Versions 5, 6, 7, 8 and 9 can supply both sources: .ushaderbytecode for extraction, and .uexp, a global shader cache or adjacent inline export bundles.
     Versions 11 and 12 select archives by name and select inline shaders from .uexp or a global cache beside inline export bundles. Content-only paks supply neither.
     A global cache without those bundles still requests archive preparation, which reports the missing material shaders if there are no shared archives.
     Encrypted paks with no key that can hold shared archives are sent for extraction so it can report the missing key."""
     with open(path, 'rb') as f:
         enc, ioff, isz, _, ver = footer(f)
-        if ver in (5, 6, 8, 9):
+        if ver in (5, 6, 7, 8, 9):
             if enc and not key: return False, True
             pak = Pak(path, key)
             with pak.f:

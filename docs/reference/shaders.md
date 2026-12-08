@@ -1083,6 +1083,12 @@ Finding, keying and translating shaders (`dm/gfx/tools/shader_split.py`, `dmsh_b
 - **Reader:** `uepak.shader_map_entries` finds a table by its first entry's stream (`8C 0A` is Mermaid) and takes it only when the count before the first entry, the same count before the 20-byte hashes, and a walk over all its entries agree: those two bytes also turn up inside other data, and decoding such a false start aborts the decoder (85 of 5,341 candidates in the global cache). `uepak.sage_record` splits each decoded stream by its lengths and the control section's own. `Toc.export_bundles` now takes UE5's chunk type as well; a container is read only beside a pak `inline_shaders` accepts, so FINAL FANTASY RESONANCE and Octopath Traveler 0 are unaffected.
 - **Found on:** [Yoshi and the Mysterious Book](../../dm/games/0400245021D2C000/README.md): 133,154 unique shaders (45,614 vertex, 60,840 pixel, 21,654 compute, 5,041 mesh, 5 geometry) from 19 GB of container in 76 s.
 
+### Unreal Engine 4.21 paks (version 7)
+
+- **How it is stored:** version 7 keeps version 6's per-file index entry (including relative compressed-block offsets) and adds the 16-byte encryption-key GUID to the footer. The v7 magic remains 0x2c bytes from EOF; the footer is 0x3d bytes. Its encrypted-index byte is at offset 16 and the index offset/size begin at offset 25.
+- **Reader:** `uepak.footer` reads the v7 footer, then `Pak` uses the existing bounded v6 standard/compact entry validator. V7 follows v6's shader-source classification, allowing a pak to provide both `.ushaderbytecode` archives and inline `.uexp` shaders. Index and data bounds, block ranges, and entry flags remain validated; support does not imply encrypted index or encrypted content support.
+- **Found on:** Spyro Reignited Trilogy, update v65536. The three unencrypted `pakchunk*-Switch.pak` indexes parsed as 56,006, 99,318, and 31,563 entries. The first contains two shared shader archives and 10,179 `.uexp` files; the other two contain inline `.uexp` files. Archive preparation decoded both archives without Oodle records, and the existing splitter found 56,983 shaders (55,701 game, 1,282 global; 463 compute). This validates parsing and host-side shader discovery on the extraction, not device gameplay.
+
 ### Unreal Engine 4.22 to 4.25 paks (version 8)
 
 - **Symptom:** `[RED] the shader split found no shaders in main or the RomFS`; the survey counts the game's Unreal paks, but no `UE shader decode` step runs and the split reads none of them.
