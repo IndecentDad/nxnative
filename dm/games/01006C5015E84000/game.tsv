@@ -1,0 +1,24 @@
+# Game profile of Disco Elysium - The Final Cut (Switch, v1.0.13 / v851968).
+# Native touch bring-up based on upstream compatibility report #1959 for v1.0.12.
+# Memory layout and app_pool remain device-unverified guesses; do not treat this profile as validated gameplay.
+title_id	01006C5015E84000
+program_id	01006C5015E84000
+name	Disco Elysium - The Final Cut
+ipa	DiscoElysium-FinalCut.ipa
+app_category	public.app-category.role-playing-games
+build	v851968	1.0.13	main=7c463c12553bab2d98dd6d579d60af07	subsdk0=cc5159d2f4b4d255a387f1411abb5807	sdk=5bb30f7980902b19b8babdc891061ef2
+package	v851968
+shader_versions	v851968
+modules	main subsdk0 sdk
+romfs_marker	Data/AmplifyTexture/0d06445cc08e1d1a9a28ab04e56a8e48.vtc2_nx
+zip_store	.assets:.bundle:.dat:.json:.resource:.ress:.metallib
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0x80000000
+sys_resource	0x1000000
+shader_groups	/Data/=data /.nrr/=nrr /Plugins/=plugins
+shader_note	Disco Elysium v1.0.13: Unity 2020.3.12f1 serialized Shader objects; configuration follows upstream issue #1959.
+op_mode	handheld
+pad_layout	touch
+fps_target	30
