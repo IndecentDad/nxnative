@@ -2,16 +2,14 @@
 
 PR #836 tested v1.0.11 (v720896) on Mac. This profile targets v1.0.12 (v786432); Windows compilation and packaging succeeded, but device gameplay is untested.
 
-## v1.0.12 Windows build
+## v1.0.12 Windows build — 2026-12-08
 
-Main build ID 5582cbf6d1a747428e93752eaee8d5c3. Version-specific profile and shader tables were generated; no v1.0.11 tables were reused. Unity filters retained 45,221 of 520,394 shaders (91.3% reduction); all 45,221 translated and compiled with no failures. Reused extraction, filtered inventory, and 69,392 Metal cache entries; 21,628 Metal libraries compiled, with zero per-shader cache hits. Increased Memory Limit entitlement was parsed from the IPA signature and is enabled.
-
-Base XCI SHA-256: 27BCE5EB3E44495BBF13FFA15E6FAC78229B784EA43DC781312380D7F238ECA3. Update NSP SHA-256: 160A29C3952729040283FCD9E1C2218847D0379C7D3105D44D558070D9BCC3A6.
-
-IPA: D:\NXNativeBuilds\OCAYCE-preflight-0100F28011892000\v1.0.12\artifacts\OvercookedAllYouCanEat-v1.0.12.ipa (41.2 MB), SHA-256 E216EB6F62E691BC4499EDB3A787D52D78FB10F26D68096B50546D5AF19C0BAA.
-Data ZIP: D:\NXNativeBuilds\OCAYCE-preflight-0100F28011892000\v1.0.12\artifacts\OvercookedAllYouCanEat-v1.0.12-data.zip (8,002,966,375 bytes), SHA-256 68edd2d789488591582334f6f9efedfbccd1c4766f378020bc08800158cfd01d.
-
-The build used shader chain 98b359d837d7 from the original Windows working tree; other pre-existing Windows edits remain preserved on codex/overcooked-ayce-1.0.12 and were excluded from this focused merge. Many missing shader facts used defaults, and no offline pipeline archive was built. Validate shader requests, first-use pipelines, memory, controls, and gameplay on device.
+- Built from customized main `dcbd8ea4` using the existing base XCI and v1.0.12 update NSP. The focused `f995d6186` change makes `shader_split.py` honor this profile's `unity_tier`, `unity_skip_keywords`, and `unity_skip_passes`; profiles without these settings retain all tiers and passes. The existing `test_unity_tier.py` suite passes 5/5.
+- Reused the 12.5 GB extraction and all three rewritten modules. The filtered 45,221-shader split passed strict profile comparison; all 45,221 translated and compiled with zero cache reuse. Shader chain `b5fb88ca2dc2`; the older `98b359d837d7` GameData did not match and was rebuilt.
+- SDK 27.2/build 24B8118, Metal 32023.850 with process-scoped `--allow-other-metal`; upstream's strict 32023.922.4 lock is unchanged. `--gpu none`: no offline pipeline archive; the device creates pipelines at runtime.
+- IPA: `/volume1/Media/iOS/Overcooked AYCE/OvercookedAllYouCanEat-v1.0.12.ipa`, 44,169,017 bytes, SHA-256 `397ee01cd6a798d69a04a916af167af520dc8ea8604d754f88bde3e8c78d0aac`. It preserves bundle `org.nxnativewindows.0100f28011892000`, records SDK 27.2, chain `b5fb88ca2dc2`, and source commit `dcbd8ea4fc81`.
+- GameData ZIP: `/volume1/Media/iOS/Overcooked AYCE/OvercookedAllYouCanEat-v1.0.12-data.zip`, 8,618,532,467 bytes, SHA-256 `35295119f4ea41b5e6f609f745b1f8c3d286b42354da741cfd16116d1b03ddd1`. The ZIP keeps the established single top-level data folder; manifest payload is two files / 16,537,712,473 bytes. ZIP CRC passed.
+- Previous IPA/Data remain as `Rollback-20261208-before-unity-filter-dcbd8ea4-*`. iOS gameplay remains untested. The Windows rewriter reported SDK `d9add76fc264` was not enumerated in `sdk_patches.py` but identified three address-region cuts; no rewrite or build failure followed. Validate device memory, first-use pipelines, excluded variants, controls, and gameplay before calling this build fully validated.
 
 ## What it needs
 
